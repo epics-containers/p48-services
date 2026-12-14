@@ -65,6 +65,10 @@ tiled:
           init_if_not_exists: true
     routers:
       - tiled_routers.routers:router
+    # Websocket subscriptions (/api/v1/stream/single/...) need a streaming cache. The image
+    # runs `tiled serve --scalable`, which refuses an in-memory one, so use redis (templates/redis.yaml).
+    streaming_cache:
+      uri: "redis://p48-tiled-redis:6379"
   ingress:
     enabled: false
     className: "nginx"
@@ -119,6 +123,13 @@ tiled:
   #     claimName: tiled-storage-pvc
 
 glazed:
+  image:
+    # TODO: switch back to ghcr.io/diamondlightsource/glazed once released. This build
+    # (https://github.com/ZohebShaikh/glazed/tree/tiled-ws-first-frame-auth) sends the proxy's
+    # bearer token to Tiled as first-message auth, which Tiled's websocket needs, and adds
+    # `start` to nodeEvents. It also accepts Tiled's array-ref events (file-backed detectors).
+    repository: ghcr.io/zohebshaikh/glazed
+    tag: "tiled-ws-3689db0"
   nodeSelector:
     beamline: p48
 
@@ -180,6 +191,9 @@ oauth2:
       - p48-tiled.diamond.ac.uk
     annotations:
       nginx.ingress.kubernetes.io/proxy-buffer-size: "8k"
+      # Keep websocket subscriptions (glazed /glazed/subscribe, Tiled /api/v1/stream) open when idle
+      nginx.ingress.kubernetes.io/proxy-read-timeout: "3600"
+      nginx.ingress.kubernetes.io/proxy-send-timeout: "3600"
     path: /
     pathType: Prefix
   nodeSelector:
